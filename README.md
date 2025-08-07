@@ -1,119 +1,182 @@
-# GitHub Sentinel
+# GitHubSentinel v0.5
 
-<p align="center">
-    <br> <a href="README-EN.md">English</a> | 中文
-</p>
+GitHub Sentinel 是专为大模型（LLMs）时代打造的智能信息检索和高价值内容挖掘 AI Agent。它面向那些需要高频次、大量信息获取的用户，特别是开源爱好者、个人开发者和投资人等。GitHub Sentinel 不仅能帮助用户自动跟踪和分析 GitHub 开源项目的最新动态，还能快速扩展到其他信息渠道，如 Hacker News 的热门话题，提供更全面的信息挖掘与分析能力。
 
-GitHub Sentinel 是一个开源的工具 AI 代理，专为开发人员和项目经理设计。它会定期（每日/每周）自动从订阅的 GitHub 仓库中检索和汇总更新。主要功能包括订阅管理、更新检索、通知系统和报告生成。
+## 新功能：Hacker News 趋势报告生成
 
-## 功能
-- 订阅管理
-- 更新检索
-- 通知系统
-- 报告生成
+在 v0.5 版本中，我们新增了 Hacker News 趋势报告生成功能，让您能够：
+
+- **自动获取热门技术话题**：从 Hacker News 获取最新的热门技术故事和趋势
+- **智能分类分析**：将技术话题按类别（AI/ML、编程、安全、创业等）自动分类
+- **AI 驱动趋势分析**：使用大模型生成深入的技术趋势分析报告
+- **定时自动报告**：支持定时自动生成和发送趋势报告
+
+## 功能特性
+
+### GitHub 项目跟踪
+- 自动跟踪 GitHub 仓库的提交、Issues 和 Pull Requests
+- 生成项目进展报告
+- 支持多仓库订阅管理
+
+### Hacker News 趋势分析
+- 获取 Hacker News 热门故事和趋势
+- 智能分类技术话题
+- AI 驱动的趋势分析报告
+- 支持自定义时间范围和分数阈值
+
+### 多种运行模式
+- **Daemon 模式**：后台自动运行，定时生成报告
+- **Gradio Web 界面**：用户友好的 Web 界面
+- **命令行工具**：灵活的命令行操作
 
 ## 快速开始
 
 ### 1. 安装依赖
 
-首先，安装所需的依赖项：
-
-```sh
+```bash
 pip install -r requirements.txt
 ```
 
 ### 2. 配置应用
 
-编辑 `config.json` 文件，以设置您的 GitHub Token、Email 设置（以腾讯企微邮箱为例）、订阅文件和更新设置：
+编辑 `config.json` 文件：
 
 ```json
 {
     "github_token": "your_github_token",
-    "email":  {
+    "email": {
         "smtp_server": "smtp.exmail.qq.com",
         "smtp_port": 465,
-        "from": "from_email@example.com",
-        "password": "your_email_password",
-        "to": "to_email@example.com"
+        "from": "your_email@example.com",
+        "password": "",
+        "to": "recipient@example.com"
     },
     "slack_webhook_url": "your_slack_webhook_url",
     "subscriptions_file": "subscriptions.json",
     "github_progress_frequency_days": 1,
-    "github_progress_execution_time":"08:00"
+    "github_progress_execution_time": "08:00",
+    "hacker_news": {
+        "enabled": true,
+        "frequency_days": 1,
+        "execution_time": "09:00",
+        "min_score": 50,
+        "max_stories": 30
+    }
 }
 ```
-**出于安全考虑:** GitHub Token 和 Email Password 的设置均支持使用环境变量进行配置，以避免明文配置重要信息，如下所示：
 
-```shell
-# Github
-export GITHUB_TOKEN="github_pat_xxx"
-# Email
-export EMAIL_PASSWORD="password"
+### 3. 运行方式
+
+#### A. Daemon 模式（推荐）
+
+```bash
+# 启动服务
+./daemon_control.sh start
+
+# 查看状态
+./daemon_control.sh status
+
+# 停止服务
+./daemon_control.sh stop
 ```
 
-### 3. 如何运行
+#### B. Gradio Web 界面
 
-GitHub Sentinel 支持以下三种运行方式：
-
-#### A. 作为命令行工具运行
-
-您可以从命令行交互式地运行该应用：
-
-```sh
-python src/command_tool.py
-```
-
-在此模式下，1您可以手动输入命令来管理订阅、检索更新和生成报告。
-
-#### B. 作为后台服务运行
-
-要将该应用作为后台服务（守护进程）运行，它将根据相关配置定期自动更新。
-
-您可以直接使用守护进程管理脚本 [daemon_control.sh](daemon_control.sh) 来启动、查询状态、关闭和重启：
-
-1. 启动服务：
-
-    ```sh
-    $ ./daemon_control.sh start
-    Starting DaemonProcess...
-    DaemonProcess started.
-    ```
-
-   - 这将启动[./src/daemon_process.py]，按照 `config.json` 中设置的更新频率和时间点定期生成报告，并发送邮件。
-   - 本次服务日志将保存到 `logs/DaemonProcess.log` 文件中。同时，历史累计日志也将同步追加到 `logs/app.log` 日志文件中。
-
-2. 查询服务状态：
-
-    ```sh
-    $ ./daemon_control.sh status
-    DaemonProcess is running.
-    ```
-
-3. 关闭服务：
-
-    ```sh
-    $ ./daemon_control.sh stop
-    Stopping DaemonProcess...
-    DaemonProcess stopped.
-    ```
-
-4. 重启服务：
-
-    ```sh
-    $ ./daemon_control.sh restart
-    Stopping DaemonProcess...
-    DaemonProcess stopped.
-    Starting DaemonProcess...
-    DaemonProcess started.
-    ```
-    
-#### C. 作为 Gradio 服务器运行
-
-要使用 Gradio 界面运行应用，允许用户通过 Web 界面与该工具交互：
-
-```sh
+```bash
 python src/gradio_server.py
 ```
 
-- 这将在您的机器上启动一个 Web 服务器，允许您通过用户友好的界面管理订阅和生成报告。
-- 默认情况下，Gradio 服务器将可在 `http://localhost:7860` 访问，但如果需要，您可以公开共享它。
+访问 `http://localhost:7860` 使用 Web 界面。
+
+#### C. 命令行工具
+
+```bash
+python src/command_tool.py
+```
+
+## 命令行使用示例
+
+### GitHub 相关命令
+
+```bash
+# 添加订阅
+github add owner/repo
+
+# 列出订阅
+github list
+
+# 导出项目进展
+github export-range owner/repo 7
+
+# 生成报告
+github generate daily_progress/owner_repo/2024-01-01_to_2024-01-08.md
+```
+
+### Hacker News 相关命令
+
+```bash
+# 获取热门故事
+hn top --limit 10
+
+# 获取趋势故事
+hn trending --hours 24 --min-score 100
+
+# 导出趋势报告
+hn export --days 1
+
+# 生成 AI 分析报告
+hn generate daily_progress/hacker_news/hn_trends_2024-01-08.md
+```
+
+## 配置说明
+
+### Hacker News 配置
+
+- `enabled`: 是否启用 Hacker News 功能
+- `frequency_days`: 报告生成频率（天）
+- `execution_time`: 执行时间（HH:MM 格式）
+- `min_score`: 最低分数阈值
+- `max_stories`: 最大故事数量
+
+## 文件结构
+
+```
+├── src/
+│   ├── hacker_news_client.py    # Hacker News 客户端
+│   ├── daemon_process.py        # 守护进程
+│   ├── gradio_server.py         # Web 界面
+│   ├── command_tool.py          # 命令行工具
+│   └── ...
+├── prompts/
+│   ├── report_prompt.txt        # GitHub 报告提示
+│   └── hn_report_prompt.txt     # Hacker News 报告提示
+├── daily_progress/
+│   ├── owner_repo/              # GitHub 项目报告
+│   └── hacker_news/             # Hacker News 报告
+└── config.json                  # 配置文件
+```
+
+## 测试
+
+运行测试以确保功能正常：
+
+```bash
+python -m pytest tests/
+```
+
+## 许可证
+
+该项目根据 Apache-2.0 许可证的条款进行许可。
+
+## 贡献
+
+欢迎提交 Issue 和 Pull Request！
+
+## 更新日志
+
+### v0.5
+- 新增 Hacker News 趋势报告生成功能
+- 支持 AI 驱动的技术趋势分析
+- 改进的 Web 界面，支持多标签页
+- 增强的命令行工具，支持 HN 命令
+- 完善的测试覆盖

@@ -23,3 +23,11 @@ class Config:
             self.freq_days = config.get('github_progress_frequency_days', 1)
             # 默认早上8点更新 (操作系统默认时区是 UTC +0，08点刚好对应北京时间凌晨12点)
             self.exec_time = config.get('github_progress_execution_time', "08:00") 
+            
+            # Hacker News 配置
+            hn_config = config.get('hacker_news', {})
+            self.hn_enabled = hn_config.get('enabled', True)
+            self.hn_freq_days = hn_config.get('frequency_days', 1)
+            self.hn_exec_time = hn_config.get('execution_time', "09:00")
+            self.hn_min_score = hn_config.get('min_score', 50)
+            self.hn_max_stories = hn_config.get('max_stories', 30) 

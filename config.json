@@ -10,5 +10,12 @@
     "slack_webhook_url": "your_slack_webhook_url",
     "subscriptions_file": "subscriptions.json",
     "github_progress_frequency_days": 1,
-    "github_progress_execution_time":"08:00"
+    "github_progress_execution_time":"08:00",
+    "hacker_news": {
+        "enabled": true,
+        "frequency_days": 1,
+        "execution_time": "09:00",
+        "min_score": 50,
+        "max_stories": 30
+    }
 }
