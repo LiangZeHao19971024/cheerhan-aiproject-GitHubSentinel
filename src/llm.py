@@ -22,6 +22,22 @@ class LLM:
         # 从TXT文件加载系统提示信息
         with open("prompts/report_prompt.txt", "r", encoding='utf-8') as file:
             self.system_prompt = file.read()
+        
+        # 加载 Hacker News 报告提示
+        try:
+            with open("prompts/hacker_news_prompt.txt", "r", encoding='utf-8') as file:
+                self.hacker_news_prompt = file.read()
+        except FileNotFoundError:
+            # 如果文件不存在，使用默认提示
+            self.hacker_news_prompt = """你是一个专业的科技趋势分析师。请根据提供的 Hacker News 热门故事数据，生成一份简洁而深入的科技趋势报告。
+
+报告要求：
+1. 分析主要技术趋势和热点话题
+2. 识别重要的技术突破和创新
+3. 总结对开发者和技术社区的影响
+4. 提供有价值的见解和观察
+
+请用中文生成报告，格式要清晰易读。"""
 
     def generate_daily_report(self, markdown_content, dry_run=False):
         """
@@ -43,6 +59,36 @@ class LLM:
             with open("daily_progress/prompt.txt", "w+") as f:
                 json.dump(messages, f, indent=4, ensure_ascii=False)  # 将消息保存为JSON格式
             LOG.debug("Prompt已保存到 daily_progress/prompt.txt")
+            return "DRY RUN"
+
+        # 根据选择的模型调用相应的生成报告方法
+        if self.model == "openai":
+            return self._generate_report_openai(messages)
+        elif self.model == "ollama":
+            return self._generate_report_ollama(messages)
+        else:
+            raise ValueError(f"Unsupported model type: {self.model}")
+
+    def generate_hacker_news_report(self, markdown_content, dry_run=False):
+        """
+        生成 Hacker News 趋势报告，根据配置选择不同的模型来处理请求。
+        
+        :param markdown_content: Hacker News 数据内容。
+        :param dry_run: 如果为True，提示信息将保存到文件而不实际调用模型。
+        :return: 生成的报告内容或"DRY RUN"字符串。
+        """
+        # 准备消息列表，包含系统提示和用户内容
+        messages = [
+            {"role": "system", "content": self.hacker_news_prompt},
+            {"role": "user", "content": markdown_content},
+        ]
+
+        if dry_run:
+            # 如果启用了dry_run模式，将不会调用模型，而是将提示信息保存到文件中
+            LOG.info("Dry run mode enabled. Saving Hacker News prompt to file.")
+            with open("daily_progress/hacker_news_prompt.txt", "w+") as f:
+                json.dump(messages, f, indent=4, ensure_ascii=False)
+            LOG.debug("Hacker News Prompt已保存到 daily_progress/hacker_news_prompt.txt")
             return "DRY RUN"
 
         # 根据选择的模型调用相应的生成报告方法

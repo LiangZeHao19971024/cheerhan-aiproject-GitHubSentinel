@@ -24,6 +24,14 @@ class Config:
             # 默认早上8点更新 (操作系统默认时区是 UTC +0，08点刚好对应北京时间凌晨12点)
             self.exec_time = config.get('github_progress_execution_time', "08:00") 
 
+            # 加载 Hacker News 相关配置
+            hn_config = config.get('hacker_news', {})
+            self.hn_enabled = hn_config.get('enabled', False)
+            self.hn_freq_days = hn_config.get('frequency_days', 1)
+            self.hn_exec_time = hn_config.get('execution_time', "09:00")
+            self.hn_min_score = hn_config.get('min_score', 50)
+            self.hn_story_limit = hn_config.get('story_limit', 20)
+
             # 加载 LLM 相关配置
             llm_config = config.get('llm', {})
             self.llm_model_type = llm_config.get('model_type', 'openai')

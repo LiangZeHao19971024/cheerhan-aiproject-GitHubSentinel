@@ -2,6 +2,7 @@ import gradio as gr  # 导入gradio库用于创建GUI
 
 from config import Config  # 导入配置管理模块
 from github_client import GitHubClient  # 导入用于GitHub API操作的客户端
+from hacker_news_client import HackerNewsClient  # 导入Hacker News客户端
 from report_generator import ReportGenerator  # 导入报告生成器模块
 from llm import LLM  # 导入可能用于处理语言模型的LLM类
 from subscription_manager import SubscriptionManager  # 导入订阅管理器
@@ -10,6 +11,7 @@ from logger import LOG  # 导入日志记录器
 # 创建各个组件的实例
 config = Config()
 github_client = GitHubClient(config.github_token)
+hacker_news_client = HackerNewsClient()
 llm = LLM(config)  # 创建语言模型实例
 report_generator = ReportGenerator(llm)
 subscription_manager = SubscriptionManager(config.subscriptions_file)
@@ -21,10 +23,20 @@ def export_progress_by_date_range(repo, days):
 
     return report, report_file_path  # 返回报告内容和报告文件路径
 
-# 创建Gradio界面
-demo = gr.Interface(
+def generate_hacker_news_report(days, min_score, story_limit):
+    # 生成 Hacker News 趋势报告
+    try:
+        raw_file_path = hacker_news_client.export_trending_stories(days, story_limit, min_score)
+        report, report_file_path = report_generator.generate_hacker_news_report(raw_file_path, days)
+        return report, report_file_path
+    except Exception as e:
+        LOG.error(f"生成 Hacker News 报告失败：{str(e)}")
+        return f"生成报告时发生错误：{str(e)}", None
+
+# 创建 GitHub 报告界面
+github_demo = gr.Interface(
     fn=export_progress_by_date_range,  # 指定界面调用的函数
-    title="GitHubSentinel",  # 设置界面标题
+    title="GitHubSentinel - GitHub 项目报告",  # 设置界面标题
     inputs=[
         gr.Dropdown(
             subscription_manager.list_subscriptions(), label="订阅列表", info="已订阅GitHub项目"
@@ -34,6 +46,29 @@ demo = gr.Interface(
     ],
     outputs=[gr.Markdown(), gr.File(label="下载报告")],  # 输出格式：Markdown文本和文件下载
 )
+
+# 创建 Hacker News 报告界面
+hacker_news_demo = gr.Interface(
+    fn=generate_hacker_news_report,
+    title="GitHubSentinel - Hacker News 趋势报告",
+    inputs=[
+        gr.Slider(value=1, minimum=1, maximum=7, step=1, label="报告周期", info="生成过去几天的趋势报告，单位：天"),
+        gr.Slider(value=50, minimum=10, maximum=200, step=10, label="最低分数", info="过滤低分内容，只显示分数高于此值的故事"),
+        gr.Slider(value=20, minimum=5, maximum=50, step=5, label="故事数量", info="生成报告中包含的故事数量"),
+    ],
+    outputs=[gr.Markdown(), gr.File(label="下载报告")],
+)
+
+# 创建主界面，包含两个标签页
+with gr.Blocks(title="GitHubSentinel v0.6") as demo:
+    gr.Markdown("# GitHubSentinel v0.6 - 智能报告生成器")
+    gr.Markdown("支持 GitHub 项目进展报告和 Hacker News 趋势报告生成")
+    
+    with gr.Tabs():
+        with gr.TabItem("GitHub 项目报告"):
+            github_demo.render()
+        with gr.TabItem("Hacker News 趋势报告"):
+            hacker_news_demo.render()
 
 if __name__ == "__main__":
     demo.launch(share=True, server_name="0.0.0.0")  # 启动界面并设置为公共可访问

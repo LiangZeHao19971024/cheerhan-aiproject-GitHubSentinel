@@ -39,3 +39,18 @@ class ReportGenerator:
 
         return report, report_file_path
 
+    def generate_hacker_news_report(self, markdown_file_path, days):
+        """生成 Hacker News 趋势报告"""
+        with open(markdown_file_path, 'r', encoding='utf-8') as file:
+            markdown_content = file.read()
+
+        report = self.llm.generate_hacker_news_report(markdown_content)
+
+        report_file_path = os.path.splitext(markdown_file_path)[0] + f"_report.md"
+        with open(report_file_path, 'w+', encoding='utf-8') as report_file:
+            report_file.write(report)
+        
+        LOG.info(f"Hacker News 趋势报告已保存到 {report_file_path}")
+
+        return report, report_file_path
+

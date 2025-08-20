@@ -5,6 +5,7 @@ import sys  # 导入sys库，用于执行系统相关的操作
 
 from config import Config  # 导入配置管理类
 from github_client import GitHubClient  # 导入GitHub客户端类，处理GitHub API请求
+from hacker_news_client import HackerNewsClient  # 导入Hacker News客户端类
 from notifier import Notifier  # 导入通知器类，用于发送通知
 from report_generator import ReportGenerator  # 导入报告生成器类
 from llm import LLM  # 导入语言模型类，可能用于生成报告内容
@@ -18,7 +19,7 @@ def graceful_shutdown(signum, frame):
     sys.exit(0)  # 安全退出程序
 
 def github_job(subscription_manager, github_client, report_generator, notifier, days):
-    LOG.info("[开始执行定时任务]")
+    LOG.info("[开始执行 GitHub 定时任务]")
     subscriptions = subscription_manager.list_subscriptions()  # 获取当前所有订阅
     LOG.info(f"订阅列表：{subscriptions}")
     for repo in subscriptions:
@@ -27,8 +28,20 @@ def github_job(subscription_manager, github_client, report_generator, notifier, 
         # 从Markdown文件自动生成进展简报
         report, report_file_path = report_generator.generate_report_by_date_range(markdown_file_path, days)
         notifier.notify(repo, report)
-    LOG.info(f"[定时任务执行完毕]")
+    LOG.info(f"[GitHub 定时任务执行完毕]")
 
+def hacker_news_job(hacker_news_client, report_generator, notifier, days, min_score, story_limit):
+    LOG.info("[开始执行 Hacker News 定时任务]")
+    try:
+        # 导出 Hacker News 趋势故事
+        markdown_file_path = hacker_news_client.export_trending_stories(days, story_limit, min_score)
+        # 生成 Hacker News 趋势报告
+        report, report_file_path = report_generator.generate_hacker_news_report(markdown_file_path, days)
+        # 发送通知
+        notifier.notify("Hacker News 趋势报告", report)
+        LOG.info(f"[Hacker News 定时任务执行完毕]")
+    except Exception as e:
+        LOG.error(f"Hacker News 任务执行失败：{str(e)}")
 
 def main():
     # 设置信号处理器
@@ -36,18 +49,29 @@ def main():
 
     config = Config()  # 创建配置实例
     github_client = GitHubClient(config.github_token)  # 创建GitHub客户端实例
+    hacker_news_client = HackerNewsClient()  # 创建Hacker News客户端实例
     notifier = Notifier(config.email)  # 创建通知器实例
     llm = LLM(config)  # 创建语言模型实例
     report_generator = ReportGenerator(llm)  # 创建报告生成器实例
     subscription_manager = SubscriptionManager(config.subscriptions_file)  # 创建订阅管理器实例
 
-    # 启动时立即执行（如不需要可注释）
+    # 启动时立即执行 GitHub 任务（如不需要可注释）
     github_job(subscription_manager, github_client, report_generator, notifier, config.freq_days)
+    
+    # 启动时立即执行 Hacker News 任务（如果启用）
+    if config.hn_enabled:
+        hacker_news_job(hacker_news_client, report_generator, notifier, config.hn_freq_days, config.hn_min_score, config.hn_story_limit)
 
-    # 安排每天的定时任务
+    # 安排 GitHub 的定时任务
     schedule.every(config.freq_days).days.at(
         config.exec_time
     ).do(github_job, subscription_manager, github_client, report_generator, notifier, config.freq_days)
+    
+    # 安排 Hacker News 的定时任务（如果启用）
+    if config.hn_enabled:
+        schedule.every(config.hn_freq_days).days.at(
+            config.hn_exec_time
+        ).do(hacker_news_job, hacker_news_client, report_generator, notifier, config.hn_freq_days, config.hn_min_score, config.hn_story_limit)
 
     try:
         # 在守护进程中持续运行
